@@ -100,6 +100,18 @@ datathon_rapor.pdf
 optuna_studies/
 
 # =============================================================================
+# Internal / Competition Artifacts (not for public repo)
+# =============================================================================
+notebooks/
+reports/
+submissions/
+datathon_rapor.pdf
+pipeline/DEVELOPMENT_PLAN.md
+pipeline/FILE_STATUS.md
+pipeline/catboost_info/
+**/catboost_info/
+
+# =============================================================================
 # Claude Code Internal Files
 # =============================================================================
 .claude/
