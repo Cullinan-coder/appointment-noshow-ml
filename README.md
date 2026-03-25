@@ -1,5 +1,5 @@
 # Hospital Appointment No-Show Prediction
-### Data League '26 — Competition ML Pipeline
+### appointment-noshow-ml — End-to-End ML Pipeline
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white" />
@@ -18,7 +18,7 @@
 
 - [Problem Statement](#-problem-statement)
 - [Key Highlights](#-key-highlights)
-- [Pipeline Architecture](#️-pipeline-architecture)
+- [Pipeline Architecture](#-pipeline-architecture)
 - [Dataset](#-dataset)
 - [Feature Engineering](#-feature-engineering)
 - [Modeling & Optimization](#-modeling--optimization)
@@ -58,7 +58,7 @@ Hospital appointment no-shows are a major operational challenge — empty slots 
 
 ---
 
-## Architecture Overview
+## Pipeline Architecture
 
 ```
 Raw Data (4 CSV files)
@@ -132,7 +132,7 @@ Raw Data (4 CSV files)
 
 ## Dataset
 
-Four relational CSV tables are provided by the competition:
+Four relational CSV tables provided:
 
 | File | Records | Description |
 |------|---------|-------------|
@@ -141,9 +141,9 @@ Four relational CSV tables are provided by the competition:
 | `patients.csv` | 30,000 | Patient demographics lookup table |
 | `clinics.csv` | 36 | Clinic metadata lookup table |
 
-**Key raw features include:** lead time (hours), booking channel, appointment type, distance (km), SMS sent flag, clinic load ratio, patient socioeconomic score, prior no-show history, and more. See [`raw_data/colums_descriptions.txt`](data_league_26/raw_data/colums_descriptions.txt) for the full data dictionary.
+**Key raw features include:** lead time (hours), booking channel, appointment type, distance (km), SMS sent flag, clinic load ratio, patient socioeconomic score, prior no-show history, and more. See [`pipeline/raw_data/colums_descriptions.txt`](pipeline/raw_data/colums_descriptions.txt) for the full data dictionary.
 
-> **Note:** Raw data files are not committed to this repository due to competition data policies. Download them from the competition platform and place them in `data_league_26/raw_data/`.
+> **Note:** Raw data files are not committed to this repository. Download them and place them in `pipeline/raw_data/`.
 
 ---
 
@@ -156,10 +156,10 @@ Hour-of-day and day-of-week are encoded as sine/cosine pairs, preserving circula
 
 ### 2. Hierarchical Clinic Target Encoding *(Cold-Start Resistant)*
 ```
-Known clinic  →  use clinic-level no-show rate
-Unknown clinic →  fall back to specialty average
+Known clinic    →  use clinic-level no-show rate
+Unknown clinic  →  fall back to specialty average
 Unknown specialty → fall back to area average
-Unknown area   →  fall back to global mean
+Unknown area    →  fall back to global mean
 ```
 This 4-level hierarchy ensures every test clinic gets a meaningful signal, even if it never appeared in training.
 
@@ -272,15 +272,16 @@ Why rank averaging over probability averaging?
 ## Repository Structure
 
 ```
-Data League/
+appointment-noshow-ml/
 │
 ├── README.md                          ← You are here
 ├── .gitignore
+├── LICENSE
 │
-├── data_league_26/                    ← Production pipeline
+├── pipeline/                          ← Production pipeline
 │   ├── requirements.txt               ← pip dependencies
 │   ├── pipeline.txt                   ← Stage-by-stage execution map
-│   ├── DATA_LEAGUE_Technical_Report.md← Deep-dive technical documentation
+│   ├── TECHNICAL_REPORT.md            ← Deep-dive technical documentation
 │   │
 │   ├── scripts/                       ← Core Python modules
 │   │   ├── config.py                  ← Paths, constants, date splits
@@ -307,16 +308,14 @@ Data League/
 │   ├── models/                        ← [gitignored] Serialized model artifacts
 │   └── logs/                          ← [gitignored] Execution logs
 │
-├── notebooks/                         ← Archive: iterative Kaggle notebooks
-│   ├── sardata-final-v2.ipynb         ← Last monolithic version (V6 generation)
-│   ├── sardata-final.ipynb
+├── notebooks/                         ← Archive: iterative notebook history
+│   ├── sardata-final-v2.ipynb         ← Final monolithic version
 │   ├── sardata-version-0-3.ipynb      ← V5 generation
-│   ├── sardata-version-0.ipynb        ← V4 generation
-│   └── sardata-v1.ipynb               ← V1 generation
+│   ├── sardata-v1.ipynb               ← V1 generation
+│   └── (+ Kaggle .py scripts)
 │
 └── reports/
-    ├── SUBMISSION_B_PLAN.md
-    └── SUBMISSION_B_VSCODE_PLAN_FINAL.md
+    └── DEVELOPMENT_PLAN.md
 ```
 
 ---
@@ -326,14 +325,14 @@ Data League/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/data-league-26.git
-cd data-league-26
+git clone https://github.com/<your-username>/appointment-noshow-ml.git
+cd appointment-noshow-ml
 ```
 
 ### 2. Set up the environment
 
 ```bash
-cd data_league_26
+cd pipeline
 python -m venv .venv
 
 # Windows
@@ -345,12 +344,12 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Add the competition data
+### 3. Add the data
 
-Download the CSV files from the competition platform and place them in:
+Place the CSV files in:
 
 ```
-data_league_26/raw_data/
+pipeline/raw_data/
 ├── appointments_train.csv
 ├── appointments_test.csv
 ├── patients.csv
@@ -369,7 +368,7 @@ Execute the notebooks in order:
 07_kaggle_submission.ipynb    → Final ensemble & submission (Stage 6)
 ```
 
-Or use the modular scripts directly:
+Or import the modules directly:
 
 ```python
 from scripts.data_loader import load_and_merge
@@ -390,13 +389,13 @@ from scripts.model_trainer import ModelTrainer
 | `06_optuna_tuning.ipynb` | 5 | Optuna hyperparameter search for all 3 models |
 | `07_kaggle_submission.ipynb` | 6 | Multi-seed training, rank averaging, final submission |
 
-The `notebooks/` (root-level) directory contains the **iterative Kaggle notebook history** — showing the evolution from monolithic V1 notebooks to the final modular architecture. Useful as a reference for understanding the design decisions.
+The `notebooks/` (root-level) directory contains the **iterative notebook history** — showing the evolution from monolithic V1 scripts to the final modular architecture.
 
 ---
 
 ## Technical Report
 
-A detailed deep-dive into every component is available in [`data_league_26/DATA_LEAGUE_Technical_Report.md`](data_league_26/DATA_LEAGUE_Technical_Report.md), covering:
+A detailed deep-dive is available in [`pipeline/TECHNICAL_REPORT.md`](pipeline/TECHNICAL_REPORT.md), covering:
 
 - Mathematical formulation of each feature engineering technique
 - Leakage prevention mechanisms at each stage
@@ -426,10 +425,4 @@ A detailed deep-dive into every component is available in [`data_league_26/DATA_
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-Built for <strong>Data League '26</strong> — a competitive ML datathon focused on healthcare operations.
-</p>
+MIT License. See [LICENSE](LICENSE) for details.
