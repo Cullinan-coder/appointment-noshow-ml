@@ -382,12 +382,12 @@ from scripts.model_trainer import ModelTrainer
 
 | Notebook | Stage | Description |
 |----------|-------|-------------|
-| `01_eda_and_profiling.ipynb` | 1–2 | Data loading, missing values, target distribution, temporal split |
-| `02_feature_importance.ipynb` | 3–4 | Full feature engineering pipeline + statistical filtering |
-| `03_calibration_analysis.ipynb` | 5 | Probability calibration analysis, reliability curves |
-| `05_submission_b.ipynb` | 3 | Extended features: compound TEs, risk score, Bayesian prior |
-| `06_optuna_tuning.ipynb` | 5 | Optuna hyperparameter search for all 3 models |
-| `07_kaggle_submission.ipynb` | 6 | Multi-seed training, rank averaging, final submission |
+| `01_eda_and_data_validation.ipynb` | 1–2 | Data loading, joins, missing values, adversarial validation (AUC=0.50) |
+| `02_feature_engineering_pipeline.ipynb` | 3–4 | Full 150+ feature pipeline + WoE/IV/VIF statistical filtering |
+| `03_model_calibration_and_ensemble.ipynb` | 5 | Probability calibration, reliability curves, ensemble stability |
+| `04_enhanced_feature_engineering_v2.ipynb` | 3–4 | Compound TEs (r=0.349), risk score (r=0.283), Bayesian prior |
+| `05_hyperparameter_tuning_optuna.ipynb` | 5 | Optuna search (80 trials), LightGBM optimization |
+| `06_final_ensemble_submission.ipynb` | 6 | 15-model ensemble (3×5 seeds), rank averaging, final predictions |
 
 The `notebooks/` (root-level) directory contains the **iterative notebook history** — showing the evolution from monolithic V1 scripts to the final modular architecture.
 
