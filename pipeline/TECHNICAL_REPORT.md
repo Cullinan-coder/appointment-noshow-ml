@@ -1,6 +1,6 @@
 # DATA LEAGUE '26 — Kapsamlı (Deep Dive) Teknik Rapor
 
-Bu doküman, **Data League '26** yarışması için hazırlanmış "Hastane Randevusuna Gelmeme (No-Show) Tahmini" projesinin uçtan uca mimarisini, dosya bazlı işlevlerini ve veri bilimi perspektifiyle detaylı matematiksel mantığını raporlar.
+Bu doküman, **Appointment No-Show ML** yarışması için hazırlanmış "Hastane Randevusuna Gelmeme (No-Show) Tahmini" projesinin uçtan uca mimarisini, dosya bazlı işlevlerini ve veri bilimi perspektifiyle detaylı matematiksel mantığını raporlar.
 
 ---
 
@@ -9,9 +9,9 @@ Bu doküman, **Data League '26** yarışması için hazırlanmış "Hastane Rand
 Proje dizini içerisinde geliştirmenin iki paralel hat üzerinden yürütüldüğü tespit edilmiştir:
 
 1.  **Deneysel (Kaggle) Notebook Düzlemi (`notebooks/`):** Hızlı prototipleme ve tek seferlik ("monolitik") kodlama için kullanılan geleneksel jupyter dosyaları. (Örn: `sardata-version-0-3.ipynb`). Tüm pre-processing, feature engineering ve XGBoost/LightGBM/CatBoost ensemble blokları tek dosyada yer alır.
-2.  **Modüler Üretim (Production) Düzlemi (`data_league_26/`):** Notebook'lardaki bu yoğun kodların `pipeline.txt` dosyası uyarınca 6 aşamalı (Stage 1-6) modüler, temiz ve sürdürülebilir bir Python yazılım projesi şeklinde refactor edildiği klasör dizini.
+2.  **Modüler Üretim (Production) Düzlemi (`pipeline/`):** Notebook'lardaki bu yoğun kodların `pipeline.txt` dosyası uyarınca 6 aşamalı (Stage 1-6) modüler, temiz ve sürdürülebilir bir Python yazılım projesi şeklinde refactor edildiği klasör dizini.
 
-Buradan sonraki analiz, projenin en güncel ve stabil versiyonu olan modüler **`data_league_26`** mimarisi baz alınarak aşama aşama (Stage-by-Stage) oluşturulmuştur.
+Buradan sonraki analiz, projenin en güncel ve stabil versiyonu olan modüler **`pipeline`** mimarisi baz alınarak aşama aşama (Stage-by-Stage) oluşturulmuştur.
 
 ---
 
@@ -104,7 +104,7 @@ Proje içerisindeki `notebooks/` dizininde yer alan 12 adet script/notebook dosy
 *   **V5 Jenerasyonu (`sardata-version-0-3.ipynb`, `kaggle_v5_top10.py`, `kaggle_v5_top10_1.py`, `kaggle_v6_gpu.py`):**
     *   Modellerde asıl sıçramanın yaşandığı, `build_v5` fonksiyonu ile Target Encoding ve K-Fold işlemlerinin stabil hale getirildiği yapıdır. İşlem yükü nedeniyle `kaggle_v6_gpu.py` dosyasında aynı yapı GPU ortamında çalıştırılmak üzere Kaggle'a özgü formatlanmıştır.
 *   **Final Jenerasyonu (`sardata-final.ipynb` ve `sardata-final-v2.ipynb`):**
-    *   Modüler mimariye (`data_league_26/`) geçilmeden önceki en olgun, en karmaşık Notebook dosyalarıdır. 180+ özellik aynı anda üretilir.
+    *   Modüler mimariye (`pipeline/`) geçilmeden önceki en olgun, en karmaşık Notebook dosyalarıdır. 180+ özellik aynı anda üretilir.
     *   Bu notebook'lar tek bir dosyada tüm işlemleri (Veri Temizliği -> Feature Engineering -> İstatistiksel Testler -> 3 Model x 5 Seed Optimizasyonu -> Rank Averaging Ensemble) barındırarak doğrudan **submission.csv** üretmektedir. Kaggle platformunda çalışacak şekilde klasör yollarına (`/kaggle/input/competitions/data-league26/`) sahiptir.
 
 *(Not: Dizin içerisinde yer alan `rekursif_algoritmalar.ipynb` dosyasının bu makine öğrenmesi projesiyle ilgisi olmadığı, büyük olasılıkla üniversite/akademik sunumu amacıyla "rekürsiyon ve algoritmik karmaşıklık" konularını görsel ve pratik şekilde anlatan Türkçe bağımsız bir dosya olduğu tespit edilmiştir.)*

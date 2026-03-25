@@ -1,4 +1,4 @@
-Project: Data League '26 No-Show Prediction
+Project: Appointment No-Show Prediction
 Pipeline Logic and File Manifest
 --------------------------------------------------
 
@@ -43,7 +43,7 @@ STAGE 6: FINAL INFERENCE & ENSEMBLE
 - Logic: Full 10-month retrain + Rank Averaging Ensemble (LGBM, CatBoost, XGBoost).
 - Final Output: processed_data/stage6/submission.csv
 
-data_league_26/
+pipeline/
 ├── .venv/                      # Virtual environment (ignored in git)
 ├── .gitignore                  # Git ignore rules
 ├── requirements.txt            # Dependency list

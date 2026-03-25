@@ -1,12 +1,12 @@
-# Data League Projesi Dosya Kullanım Durumu Haritası
+# Appointment No-Show ML Projesi Dosya Kullanım Durumu Haritası
 
-Aşağıdaki tablo, proje dizinindeki (`Data League`) tüm ana klasör ve dosyaların güncel **Modüler Pipeline (`data_league_26`)** mimarisindeki durumlarını (aktif kullanılıp kullanılmadığını) hiçbir şey silinmeden sadece raporlama amacıyla özetlemektedir.
+Aşağıdaki tablo, proje dizinindeki (`Appointment No-Show ML`) tüm ana klasör ve dosyaların güncel **Modüler Pipeline (`pipeline`)** mimarisindeki durumlarını (aktif kullanılıp kullanılmadığını) hiçbir şey silinmeden sadece raporlama amacıyla özetlemektedir.
 
-## 📁 Ana Dizin: `Data League/`
+## 📁 Ana Dizin: `Appointment No-Show ML/`
 
 | Dosya / Klasör Adı | Tip | Kullanım Durumu | Açıklama |
 | :--- | :--- | :--- | :--- |
-| `data_league_26/` | Klasör | 🟢 **AKTİF (KULLANILIYOR)** | Projenin güncel, modüler ve çalışan asıl üretim (production) pipeline'ı. Tüm yenilikçi kodlar (scripts) buradadır. |
+| `pipeline/` | Klasör | 🟢 **AKTİF (KULLANILIYOR)** | Projenin güncel, modüler ve çalışan asıl üretim (production) pipeline'ı. Tüm yenilikçi kodlar (scripts) buradadır. |
 | `DATA_LEAGUE_Technical_Report.md` | Dosya | 🟢 **AKTİF (KULLANILIYOR)** | Projenin genel mimarisini ve notebook versiyonlarını anlatan teknik dokümantasyon. |
 | `SUBMISSION_B_VSCODE_PLAN_FINAL.md` | Dosya | 🟢 **AKTİF (KULLANILIYOR)** | İleriye dönük geliştirme planlarını barındıran eylem planı (Claude ile Vibe Coding dokümanı). |
 | `.venv/` | Klasör | 🟢 **AKTİF (KULLANILIYOR)** | Projenin aktif Python sanal ortamı (bağımlılıkları içerir). |
@@ -18,7 +18,7 @@ Aşağıdaki tablo, proje dizinindeki (`Data League`) tüm ana klasör ve dosyal
 
 ---
 
-## 📁 Modüler Pipeline Dizini (İçerisi): `data_league_26/`
+## 📁 Modüler Pipeline Dizini (İçerisi): `pipeline/`
 
 | Dosya / Klasör Adı | Tip | Kullanım Durumu | Açıklama |
 | :--- | :--- | :--- | :--- |
@@ -37,6 +37,6 @@ Aşağıdaki tablo, proje dizinindeki (`Data League`) tüm ana klasör ve dosyal
 ---
 
 ### **Genel Özet:**
-1. Projenin ana yürütme organı tamamen **`data_league_26/scripts/`** dizinine geçmiş durumdadır. Testler ve çalıştırmalar buradan yapılmaktadır.
-2. Ana klasördeki dizinlerde bulunan (`notebooks/`) ile alt klasörlerdeki (`data_league_26/notebooks/`) jupyter dosyaları tarihsel referans olarak tutulabilir fakat aktif işlem sürecinde kullanılmıyorlar.
-3. Çok fazla sanal ortam klasörü (`venv_yeni`, ana `.venv`, `data_league_26/.venv`) mevcut. Bunlardan sadece biri aktif kullanılıyor, diğerleri fazlalık yaratıyor. Aynı şekilde strateji planlama metinleri de mükerrer (duplicate) durumda.
+1. Projenin ana yürütme organı tamamen **`pipeline/scripts/`** dizinine geçmiş durumdadır. Testler ve çalıştırmalar buradan yapılmaktadır.
+2. Ana klasördeki dizinlerde bulunan (`notebooks/`) ile alt klasörlerdeki (`pipeline/notebooks/`) jupyter dosyaları tarihsel referans olarak tutulabilir fakat aktif işlem sürecinde kullanılmıyorlar.
+3. Çok fazla sanal ortam klasörü (`venv_yeni`, ana `.venv`, `pipeline/.venv`) mevcut. Bunlardan sadece biri aktif kullanılıyor, diğerleri fazlalık yaratıyor. Aynı şekilde strateji planlama metinleri de mükerrer (duplicate) durumda.

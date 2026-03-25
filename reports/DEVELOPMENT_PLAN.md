@@ -10,7 +10,7 @@
 
 ```
 1. VS Code'u aç
-2. File → Open Folder → data_league_26 klasörünü seç
+2. File → Open Folder → pipeline klasörünü seç
 3. Terminal → New Terminal (Ctrl+`)
 4. venv aktifle:
    Windows: .venv\Scripts\activate
@@ -47,7 +47,7 @@ for name, path in files.items():
 
 Claude Code CLI kullanıyorsan:
 ```bash
-cd ~/Desktop/data_league_26/data_league_26  # veya senin repo path'in
+cd ~/Desktop/pipeline/pipeline  # veya senin repo path'in
 claude
 ```
 
@@ -64,7 +64,7 @@ Claude.ai web kullanıyorsan: Tarayıcıda claude.ai'yi aç, VS Code'un yanına 
 ])"Ben DATA LEAGUE'26 yarışmasında çalışıyorum. Hastane randevu no-show tahmin projesi.
 Mevcut repom var, yapısı şöyle:
 
-data_league_26/
+pipeline/
 ├── scripts/
 │   ├── config.py
 │   ├── data_loader.py
