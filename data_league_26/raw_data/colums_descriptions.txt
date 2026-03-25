@@ -1,0 +1,54 @@
+Dosya Adı	Açıklama	Kayıt Sayısı (Yaklaşık)
+appointments_train.csv	Model eğitimi için kullanılan randevu kayıtları. Hem özellikler hem de hedef değişken (label_noshow) bulunur.	200.000
+appointments_test.csv	Yarışmacıların tahmin yapması gereken randevu kayıtları. Hedef değişken (label_noshow) bu dosyada yoktur.	80.000
+patients.csv	Randevu kayıtlarına patient_id üzerinden bağlanabilen, hastaların demografik ve geçmişe yönelik özelliklerini içeren statik lookup tablosu.	30.000
+clinics.csv	Randevu kayıtlarına clinic_id üzerinden bağlanabilen, kliniklerin kapasite, uzmanlık alanı gibi statik özelliklerini içeren lookup tablosu.	36
+sample_submission.csv	Gönderim dosyanız için gereken formatı gösteren örnek şablondur.	80.000
+
+appointments_train.csv / appointments_test.csv (appointment-level)
+Kolon	Tip	Açıklama
+appointment_id	int	Her randevuya özgü benzersiz tanımlayıcı.
+patient_id	int	Hastaya özgü benzersiz tanımlayıcı.
+clinic_id	int	Randevunun gerçekleştiği kliniğe özgü tanımlayıcı.
+specialty	str	Kliniğin uzmanlık alanı (örneğin: gynecology, cardiology).
+appointment_datetime	str	Randevunun planlandığı tarih ve saat.
+booking_datetime	str	Randevunun alındığı tarih ve saat.
+lead_time_hours	float	Randevu tarihi ile kayıt tarihi arasındaki süre (saat olarak).
+appointment_dow	int	Haftanın günü (0=Pazartesi .. 6=Pazar).
+appointment_hour	int	Saat (0-23)
+is_weekend	int	Randevunun hafta sonu olup olmadığı (0/1).
+booking_channel	str	Randevu alma kanalı (web, phone, in_person).
+appointment_type	str	Randevu tipi (new, followup).
+distance_km	float	Hasta-klinik mesafesi (km)
+distance_bucket	int	Mesafe aralığı (0..4, artan mesafe).
+sms_sent	int	0/1 (hatırlatma SMS'i gönderildi mi)
+sms_lead_hours	float	Hatırlatma SMS'i gönderilip gönderilmediği (0/1).
+clinic_day_appt_count	int	Klinik-gün planlı randevu sayısı (randevu öncesi tahmini).
+clinic_load_ratio	float	clinic_day_appt_count / capacity_daily oranı.
+wait_mins_est	float	Randevu öncesi bekleme tahmini (pre-appointment estimate)
+label_noshow	int	(Sadece train) hedef değişken
+
+patients.csv (patient-level lookup)
+Kolon	Tip	Açıklama
+patient_id	int	Primary key
+sex	str	F|M
+age	int	Yaş
+ses_score	float	0-1 arası sosyoekonomik skor
+chronic_count	int	Kronik durum sayısı
+has_phone	int	Telefon olup olmadığı (0/1).
+residence_lat, residence_lon	float	İkametgahın sentetik koordinatları.
+prior_appt_count	int	2025 öncesi randevu sayısı
+prior_noshow_count	int	2025 öncesi no-show sayısı
+prior_noshow_rate	float	Geçmiş gelmeme eğilimi.
+area_id	int	Sentetik bölge etiketi
+
+clinics.csv (clinic-level lookup)
+Kolon	Tip	Açıklama
+clinic_id	int	Primary key
+specialty	str	Branş
+clinic_lat, clinic_lon	float	Kliniğin sentetik koordinatları.
+capacity_daily	int	Günlük kapasite
+base_wait_mins_est	float	Kliniğin uzmanlık alanı ve genel klinik özelliklerine dayanan ortalama bekleme süresi tahminidir(dakika olarak).
+open_on_saturday	int	Cumartesi açık olup olmadığı (0/1).
+sms_policy_prob	float	Kliniğin SMS gönderme eğilimi
+is_cold_start_clinic	int	1 ise bu klinik train'de görünmez(sadece testte)
