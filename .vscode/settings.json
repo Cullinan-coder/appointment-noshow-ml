@@ -1,0 +1,9 @@
+{
+  "files.exclude": {
+    "**/.venv": true,
+    "**/venv_yeni": true,
+    "**/__pycache__": true,
+    "**/catboost_info": true,
+    "**/*.pyc": true
+  }
+}
