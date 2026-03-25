@@ -8,9 +8,12 @@
   <img src="https://img.shields.io/badge/Optuna-Hyperparameter%20Tuning-purple" />
   <img src="https://img.shields.io/badge/Metric-PR--AUC-red" />
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" />
+  <img src="https://img.shields.io/badge/Result-Top%2010%20%2F%2084%20teams-gold" />
 </p>
 
 > **Predicting whether a patient will miss a hospital appointment** using a 6-stage modular ML pipeline with 150+ engineered features, hierarchical cold-start handling, Optuna-tuned ensemble of 15 models (LightGBM × CatBoost × XGBoost, 5 seeds each), and rank-averaging for final submission.
+>
+> **Final result: Top 10 out of 84 teams — Private PR-AUC: 0.5097** · [Full results →](pipeline/RESULTS.md)
 
 ---
 
