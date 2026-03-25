@@ -102,7 +102,6 @@ optuna_studies/
 # =============================================================================
 # Internal / Competition Artifacts (not for public repo)
 # =============================================================================
-notebooks/
 reports/
 submissions/
 datathon_rapor.pdf
