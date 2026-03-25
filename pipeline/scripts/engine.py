@@ -176,8 +176,8 @@ def run_stage6() -> Path:
     for seed in SEEDS:
         p = {**params["xgb"], "random_state": seed}
         m = xgb.XGBClassifier(**p, verbosity=0)
-        m.fit(X_full_lgb, y_full, verbose=False)
-        xgb_preds.append(m.predict_proba(X_test_lgb)[:, 1])
+        m.fit(X_full_lgb.copy(), y_full, verbose=False)
+        xgb_preds.append(m.predict_proba(X_test_lgb.copy())[:, 1])
         log.info("  XGB seed=%d done", seed)
     test_preds_xgb = np.mean(xgb_preds, axis=0)
 

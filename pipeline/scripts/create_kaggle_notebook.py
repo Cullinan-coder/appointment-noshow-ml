@@ -1,6 +1,11 @@
 """
-07_kaggle_submission.ipynb olusturur.
-Calistirma: python scripts/create_kaggle_notebook.py
+Generates pipeline/notebooks/07_kaggle_submission.ipynb — a self-contained
+notebook formatted for the Kaggle kernel environment (GPU enabled).
+
+NOTE: The generated notebook uses /kaggle/input/ paths and is intended
+      to be uploaded to Kaggle directly, not run locally.
+
+Usage: python scripts/create_kaggle_notebook.py
 """
 import json, sys, os
 sys.path.insert(0, os.path.abspath('.'))
@@ -26,7 +31,7 @@ def md(source):
 cells = []
 
 # ============================================================================
-cells.append(md("# DATA LEAGUE 26 — Kaggle Submission Notebook\n# LGB + CB + XGB Ensemble + Pseudo-Labeling\n# GPU required: Enable GPU in Kaggle settings"))
+cells.append(md("# Hospital No-Show Prediction — Kaggle Submission\n# LGB + CB + XGB Ensemble + Pseudo-Labeling\n# GPU required: Enable GPU in Kaggle settings"))
 
 # CELL 1: Imports
 cells.append(cell("""

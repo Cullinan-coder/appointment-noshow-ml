@@ -1,6 +1,10 @@
 """
-Son ensemble'daki tuned params ile LGB + CB + XGB feature importance tablosu.
-Calistirma: python scripts/show_importance.py
+Feature Importance — LGB + CB + XGB with tuned ensemble parameters.
+
+Prints a ranked feature importance table for all three models
+using the best hyperparameters from Stage 5.
+
+Usage: python scripts/show_importance.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')

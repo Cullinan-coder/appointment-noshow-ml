@@ -298,27 +298,27 @@ appointment-noshow-ml/
 │   │       ├── statistical_tests.py   ← WoE, IV, VIF filtering
 │   │       └── plotting.py            ← Diagnostic visualizations
 │   │
-│   ├── notebooks/                     ← Analysis & tuning notebooks
-│   │   ├── 01_eda_and_profiling.ipynb
-│   │   ├── 02_feature_importance.ipynb
-│   │   ├── 03_calibration_analysis.ipynb
-│   │   ├── 05_submission_b.ipynb      ← Extended feature experiments
-│   │   ├── 06_optuna_tuning.ipynb     ← Hyperparameter search
-│   │   └── 07_kaggle_submission.ipynb ← Final prediction pipeline
+│   ├── notebooks/                     ← Stage-by-stage analytical notebooks
+│   │   ├── 01_eda_and_data_validation.ipynb      ← Stages 1–2
+│   │   ├── 02_feature_engineering_pipeline.ipynb ← Stages 3–4
+│   │   ├── 03_model_calibration_and_ensemble.ipynb
+│   │   ├── 04_enhanced_feature_engineering_v2.ipynb
+│   │   ├── 05_hyperparameter_tuning_optuna.ipynb ← Stage 5
+│   │   ├── 06_final_ensemble_submission.ipynb    ← Stage 6
+│   │   └── 07_kaggle_submission.ipynb            ← Kaggle-formatted kernel
 │   │
 │   ├── raw_data/                      ← [gitignored] Input CSVs
 │   ├── processed_data/                ← [gitignored] Parquet outputs per stage
 │   ├── models/                        ← [gitignored] Serialized model artifacts
 │   └── logs/                          ← [gitignored] Execution logs
 │
-├── notebooks/                         ← Archive: iterative notebook history
-│   ├── sardata-final-v2.ipynb         ← Final monolithic version
-│   ├── sardata-version-0-3.ipynb      ← V5 generation
-│   ├── sardata-v1.ipynb               ← V1 generation
-│   └── (+ Kaggle .py scripts)
-│
-└── reports/
-    └── DEVELOPMENT_PLAN.md
+└── notebooks/                         ← Competition iteration history (v1 → v6)
+    ├── v1_baseline_ensemble.ipynb     ← Baseline: LGB+CB+XGB, 76 features
+    ├── v2_7seeds_compound_te.ipynb    ← +7 seeds, compound target encodings
+    ├── v3_stacking_logistic_meta.ipynb
+    ├── v4_diverse_hyperparams_optuna.ipynb
+    ├── v5_pseudo_labeling_attempt.ipynb
+    └── v6_final_catboost_top10.ipynb  ← Top 10 winning submission
 ```
 
 ---
