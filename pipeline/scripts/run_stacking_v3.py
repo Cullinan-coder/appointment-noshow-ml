@@ -1,7 +1,13 @@
 """
-Gorev 2: LR Stacking (Meta-Learner)
-OOF tahminleri topla, LR egit, rank averaging ile karsilastir.
-Calistirma: python scripts/run_stacking_v3.py
+Stage 5 — LR Stacking (Meta-Learner)
+
+Collects OOF predictions from LGB/CB/XGB, trains a Logistic Regression
+meta-learner, and compares stacking vs. rank averaging on validation PR-AUC.
+
+NOTE: Stacking did not outperform rank averaging in final experiments.
+      Result used only for comparison purposes.
+
+Usage: python scripts/run_stacking_v3.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')

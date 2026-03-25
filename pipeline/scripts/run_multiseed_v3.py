@@ -1,6 +1,11 @@
 """
-Multi-seed training v3: Optuna params kaydedildi, sadece multi-seed + ensemble.
-Calistirma: python scripts/run_multiseed_v3.py
+Multi-seed Training v3 — loads pre-saved Optuna parameters, runs multi-seed
+training and rank-averaging ensemble on the v3 feature set.
+
+NOTE: Experimental iteration script. Requires Stage 5 Optuna output
+      (best_params_*.json) to be present in processed_data/stage5/.
+
+Usage: python scripts/run_multiseed_v3.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')

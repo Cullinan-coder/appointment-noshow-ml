@@ -1,6 +1,10 @@
 """
-Optuna LightGBM Tuning — Stage4 v2 feature set
-Calistirma: python scripts/run_optuna.py
+Optuna Hyperparameter Tuning — LightGBM on Stage 4 v2 feature set.
+
+Runs Bayesian optimization (TPE sampler) to maximize PR-AUC via
+5-fold stratified cross-validation. Saves best params to stage5/.
+
+Usage: python scripts/run_optuna.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')

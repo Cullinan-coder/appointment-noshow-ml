@@ -362,22 +362,26 @@ pipeline/raw_data/
 
 ### 4. Run the pipeline
 
-Execute the notebooks in order:
+**Option A — Script (recommended):**
+```bash
+cd pipeline
 
-```
-01_eda_and_profiling.ipynb    → Exploratory data analysis
-02_feature_importance.ipynb   → Feature engineering (Stages 1–4)
-06_optuna_tuning.ipynb        → Hyperparameter optimization (Stage 5)
-07_kaggle_submission.ipynb    → Final ensemble & submission (Stage 6)
+# Run Stage 6 (final ensemble inference, requires Stage 1-5 outputs):
+python scripts/engine.py
+
+# Run Stages 5+6 from scratch (Optuna tuning + multi-seed + submission):
+python scripts/run_ensemble.py
 ```
 
-Or import the modules directly:
-
-```python
-from scripts.data_loader import load_and_merge
-from scripts.feature_engineering import build_features
-from scripts.model_trainer import ModelTrainer
+**Option B — Notebooks (step-by-step):**
 ```
+pipeline/notebooks/01_eda_and_data_validation.ipynb     → Stages 1–2
+pipeline/notebooks/02_feature_engineering_pipeline.ipynb → Stages 3–4
+pipeline/notebooks/05_hyperparameter_tuning_optuna.ipynb → Stage 5
+pipeline/notebooks/06_final_ensemble_submission.ipynb    → Stage 6
+```
+
+See [`pipeline/pipeline.txt`](pipeline/pipeline.txt) for the full execution map and script reference.
 
 ---
 
@@ -392,7 +396,9 @@ from scripts.model_trainer import ModelTrainer
 | `05_hyperparameter_tuning_optuna.ipynb` | 5 | Optuna search (80 trials), LightGBM optimization |
 | `06_final_ensemble_submission.ipynb` | 6 | 15-model ensemble (3×5 seeds), rank averaging, final predictions |
 
-The `notebooks/` (root-level) directory contains the **iterative notebook history** — showing the evolution from monolithic V1 scripts to the final modular architecture.
+**Note on the two `notebooks/` directories:**
+- `pipeline/notebooks/` — the production notebooks, one per stage (01 → 07), used to run the current pipeline
+- `notebooks/` (root) — the competition development history (v1 → v6), showing the iterative journey from a monolithic script to the final modular architecture
 
 ---
 

@@ -1,24 +1,24 @@
 # Data Manipulation & Storage
-pandas
-numpy
-pyarrow
-scipy
+pandas==2.2.2
+numpy==1.26.4
+pyarrow==15.0.2
+scipy==1.13.0
 
 # Machine Learning Models
-lightgbm
-xgboost
-catboost
+lightgbm==4.3.0
+xgboost==2.0.3
+catboost==1.2.5
 
 # Optimization & Evaluation
-optuna
-scikit-learn
-category_encoders
+optuna==3.6.1
+scikit-learn==1.4.2
+category_encoders==2.6.3
 
 # Visualization
-matplotlib
-seaborn
+matplotlib==3.8.4
+seaborn==0.13.2
 
 # Development & Utilities
-ipykernel
-joblib
-tqdm
+ipykernel==6.29.4
+joblib==1.4.2
+tqdm==4.66.2

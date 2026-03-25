@@ -1,7 +1,10 @@
 """
-Gorev 4: Probability Calibration (Isotonic Regression)
-OOF tahminleri uzerinde egit, test'e uygula.
-Calistirma: python scripts/run_calibration_v3.py
+Stage 5 — Probability Calibration (Isotonic Regression)
+
+Fits an isotonic calibration model on OOF predictions and applies it
+to the test set to improve probability reliability (reliability curves).
+
+Usage: python scripts/run_calibration_v3.py
 """
 import sys, os, json, warnings, shutil
 warnings.filterwarnings('ignore')

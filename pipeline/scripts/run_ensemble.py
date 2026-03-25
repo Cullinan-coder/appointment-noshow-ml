@@ -1,7 +1,8 @@
 """
 Ensemble Pipeline: LightGBM + CatBoost + XGBoost
-Optuna tuning (30 trial each) -> Multi-seed (5 seeds) -> Rank Averaging
-Calistirma: python scripts/run_ensemble.py
+Optuna tuning (30 trials each) -> Multi-seed training (5 seeds) -> Rank Averaging
+
+Usage: python scripts/run_ensemble.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')
@@ -26,9 +27,9 @@ N_SPLITS     = 5
 N_TRIALS     = 30
 SEEDS        = [42, 123, 456, 789, 2026]
 
-# ── Veri yukle ────────────────────────────────────────────────────────────────
+# ── Load data ─────────────────────────────────────────────────────────────────
 print("=" * 60)
-print("ADIM 0: Veri yukleniyor...")
+print("STEP 0: Loading data...")
 print("=" * 60)
 
 train = pd.read_parquet(STAGE4_OUT / 'train_v2.parquet')
@@ -39,18 +40,18 @@ with open(STAGE4_OUT / 'final_feature_list_v2.json', encoding='utf-8') as f:
     all_features = json.load(f)
 all_features = [c for c in all_features if c in train.columns]
 
-# LGBM/XGBoost feature seti: ham kategorikler cikarilir (TE'lerde zaten var)
+# LGB/XGB feature set: raw categoricals dropped (already captured via target encodings)
 lgb_drop = ['appointment_type', 'booking_channel', 'specialty',
             'specialty_clinic', 'sex', 'sms_sent', 'has_phone', 'sms_x_new']
 lgb_features = [f for f in all_features if f not in lgb_drop]
 
-# CatBoost feature seti: ham kategorikler kalir
+# CatBoost feature set: raw categoricals kept (CatBoost handles them natively)
 cb_drop  = ['sex', 'sms_x_new', 'specialty_clinic']
 cb_features = [f for f in all_features if f not in cb_drop]
 cb_cat_cols = [c for c in cb_features
                if not pd.api.types.is_numeric_dtype(train[c])]
 
-# Full dataset (train + val)
+# Full dataset for final training (train + val combined)
 full = pd.concat([train, val], ignore_index=True)
 
 print(f"Train     : {train.shape}")
@@ -66,12 +67,12 @@ X_test_lgb  = test[[c for c in lgb_features if c in test.columns]].copy()
 X_full_cb  = full[cb_features].copy()
 X_test_cb  = test[[c for c in cb_features if c in test.columns]].copy()
 
-# Kategorikleri string'e don (CatBoost ister)
+# Convert categoricals to string (required by CatBoost)
 for df in [X_full_cb, X_test_cb]:
     for c in cb_cat_cols:
         df[c] = df[c].astype(str)
 
-# LGBM/XGB icin numerik hazirlik
+# Prepare LGB/XGB inputs: encode non-numeric columns as category dtype
 def prep_lgb(X):
     X = X.copy()
     for c in X.columns:
@@ -131,10 +132,10 @@ def cv_score_xgb(params):
 # ── LightGBM Optuna ────────────────────────────────────────────────────────
 print()
 print("=" * 60)
-print("ADIM 1A: LightGBM — onceki Optuna sonucu yukleniyor")
+print("STEP 1A: LightGBM — loading pre-computed Optuna result")
 print("=" * 60)
 
-# onceki run_optuna.py ile bulunan en iyi parametreler
+# Best parameters found by run_optuna.py (pre-computed)
 best_lgb = dict(
     objective='binary', verbosity=-1, random_state=RANDOM_STATE, n_estimators=1000,
     device='gpu',
@@ -143,7 +144,7 @@ best_lgb = dict(
     reg_alpha=0.013135157515272106, reg_lambda=0.02918769792430777, scale_pos_weight=1.184667867960534,
 )
 lgb_best_cv = 0.5049
-print(f"LGB best CV PR-AUC: {lgb_best_cv:.4f}  (onceden hesaplandi)")
+print(f"LGB best CV PR-AUC: {lgb_best_cv:.4f}  (pre-computed)")
 with open(STAGE5_OUT / 'best_params_lgbm.json', 'w') as f:
     json.dump({k: float(v) if isinstance(v, float) else int(v) if isinstance(v, int) else v
                for k, v in best_lgb.items()}, f, indent=2)
@@ -151,7 +152,7 @@ with open(STAGE5_OUT / 'best_params_lgbm.json', 'w') as f:
 # ── CatBoost Optuna ────────────────────────────────────────────────────────
 print()
 print("=" * 60)
-print(f"ADIM 1B: CatBoost Optuna ({N_TRIALS} trial)")
+print(f"STEP 1B: CatBoost Optuna ({N_TRIALS} trials)")
 print("=" * 60)
 
 def cb_objective(trial):
@@ -178,7 +179,7 @@ with open(STAGE5_OUT / 'best_params_catboost.json', 'w') as f:
 # ── XGBoost Optuna ────────────────────────────────────────────────────────
 print()
 print("=" * 60)
-print(f"ADIM 1C: XGBoost Optuna ({N_TRIALS} trial)")
+print(f"STEP 1C: XGBoost Optuna ({N_TRIALS} trials)")
 print("=" * 60)
 
 def xgb_objective(trial):
@@ -211,7 +212,7 @@ with open(STAGE5_OUT / 'best_params_xgboost.json', 'w') as f:
 
 print()
 print("=" * 60)
-print("OPTUNA OZET")
+print("OPTUNA SUMMARY")
 print("=" * 60)
 print(f"  LightGBM : {lgb_best_cv:.4f}")
 print(f"  CatBoost : {cb_study.best_value:.4f}")
@@ -223,7 +224,7 @@ print(f"  XGBoost  : {xgb_study.best_value:.4f}")
 # ═══════════════════════════════════════════════════════════════
 print()
 print("=" * 60)
-print(f"ADIM 2: Multi-Seed Training ({len(SEEDS)} seed x 3 model)")
+print(f"STEP 2: Multi-Seed Training ({len(SEEDS)} seeds x 3 models)")
 print("=" * 60)
 
 def train_multi_seed_lgb(seeds):
@@ -275,7 +276,7 @@ np.save(STAGE5_OUT / 'test_preds_xgboost.npy', test_preds_xgb)
 # ═══════════════════════════════════════════════════════════════
 print()
 print("=" * 60)
-print("ADIM 3: Rank Averaging Ensemble")
+print("STEP 3: Rank Averaging Ensemble")
 print("=" * 60)
 
 from scipy.stats import spearmanr
@@ -287,18 +288,18 @@ def rank_average(preds_list, weights=None):
     ranked = [rankdata(p) / n for p in preds_list]
     return sum(w * r for w, r in zip(weights, ranked))
 
-# Model korelasyonlari
+# Inter-model correlation (Spearman)
 r_lb, _ = spearmanr(test_preds_lgb, test_preds_cb)
 r_lx, _ = spearmanr(test_preds_lgb, test_preds_xgb)
 r_bx, _ = spearmanr(test_preds_cb,  test_preds_xgb)
 print(f"LGB-CB  Spearman r: {r_lb:.4f}")
 print(f"LGB-XGB Spearman r: {r_lx:.4f}")
 print(f"CB-XGB  Spearman r: {r_bx:.4f}")
-print(f"Ortalama r         : {np.mean([r_lb, r_lx, r_bx]):.4f}")
+print(f"Mean Spearman r    : {np.mean([r_lb, r_lx, r_bx]):.4f}")
 print()
 
-# OOF uzerinde agirlik optimizasyonu
-print("OOF agirlik optimizasyonu...")
+# Grid search for optimal ensemble weights on validation set
+print("Optimizing ensemble weights on validation set...")
 X_val_lgb = prep_lgb(val[lgb_features])
 X_val_cb  = val[cb_features].copy()
 for c in cb_cat_cols:
@@ -306,7 +307,7 @@ for c in cb_cat_cols:
 X_val_xgb = X_val_lgb.copy()
 y_val     = val[TARGET_COL]
 
-# Val uzerinde tahmin (son seed modelleri kullanarak)
+# Get validation predictions using the same seed models
 def get_val_pred_lgb():
     p = {**best_lgb, 'random_state': RANDOM_STATE}
     m = lgb.LGBMClassifier(**p)
@@ -331,7 +332,7 @@ val_lgb = get_val_pred_lgb()
 val_cb  = get_val_pred_cb()
 val_xgb = get_val_pred_xgb()
 
-# Grid search agirlik
+# Grid search over weight combinations
 best_w, best_val_score = (1/3, 1/3, 1/3), 0.0
 for w1 in np.arange(0.2, 0.6, 0.05):
     for w2 in np.arange(0.2, 0.6, 0.05):
@@ -344,7 +345,7 @@ for w1 in np.arange(0.2, 0.6, 0.05):
             best_val_score = sc
             best_w = (round(w1, 2), round(w2, 2), round(w3, 2))
 
-print(f"En iyi agirliklar: LGB={best_w[0]}, CB={best_w[1]}, XGB={best_w[2]}")
+print(f"Best weights: LGB={best_w[0]}, CB={best_w[1]}, XGB={best_w[2]}")
 print(f"Val PR-AUC (ensemble): {best_val_score:.4f}")
 
 # Karsilastirma
@@ -352,9 +353,9 @@ val_lgb_sc = average_precision_score(y_val, val_lgb)
 val_cb_sc  = average_precision_score(y_val, val_cb)
 val_xgb_sc = average_precision_score(y_val, val_xgb)
 val_eq_sc  = average_precision_score(y_val, rank_average([val_lgb, val_cb, val_xgb]))
-print(f"\nVal PR-AUC tek modeller: LGB={val_lgb_sc:.4f}, CB={val_cb_sc:.4f}, XGB={val_xgb_sc:.4f}")
-print(f"Val PR-AUC esit agirlik: {val_eq_sc:.4f}")
-print(f"Val PR-AUC opt agirlik : {best_val_score:.4f}")
+print(f"\nVal PR-AUC single models : LGB={val_lgb_sc:.4f}, CB={val_cb_sc:.4f}, XGB={val_xgb_sc:.4f}")
+print(f"Val PR-AUC equal weights : {val_eq_sc:.4f}")
+print(f"Val PR-AUC optimal weights: {best_val_score:.4f}")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -362,7 +363,7 @@ print(f"Val PR-AUC opt agirlik : {best_val_score:.4f}")
 # ═══════════════════════════════════════════════════════════════
 print()
 print("=" * 60)
-print("ADIM 4: Final Submission")
+print("STEP 4: Final Submission")
 print("=" * 60)
 
 ensemble_test = rank_average(
@@ -376,13 +377,13 @@ sample_sub['label_noshow'] = ensemble_test
 sub_path = STAGE5_OUT / 'submission_ensemble_v2.csv'
 sample_sub.to_csv(sub_path, index=False)
 
-print(f"Submission kaydedildi: {sub_path}")
+print(f"Submission saved: {sub_path}")
 print(f"Shape: {sample_sub.shape}")
 print(sample_sub['label_noshow'].describe().round(4).to_string())
 
 print()
 print("=" * 60)
-print("TAMAMLANDI")
+print("COMPLETED")
 print("=" * 60)
 print(f"  LGB Optuna   : {lgb_best_cv:.4f}")
 print(f"  CB  Optuna   : {cb_study.best_value:.4f}")
@@ -391,5 +392,5 @@ print(f"  Val LGB      : {val_lgb_sc:.4f}")
 print(f"  Val CB       : {val_cb_sc:.4f}")
 print(f"  Val XGB      : {val_xgb_sc:.4f}")
 print(f"  Val Ensemble : {best_val_score:.4f}")
-print(f"  Agirliklar   : LGB={best_w[0]}, CB={best_w[1]}, XGB={best_w[2]}")
+print(f"  Weights      : LGB={best_w[0]}, CB={best_w[1]}, XGB={best_w[2]}")
 print(f"  Submission   : {sub_path}")

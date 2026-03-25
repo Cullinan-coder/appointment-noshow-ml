@@ -1,6 +1,13 @@
 """
-Gorev 3: Pseudo-Labeling (Self-Training)
-Calistirma: python scripts/run_pseudo_v3.py
+Stage 5 — Pseudo-Labeling (Self-Training)
+
+Assigns soft labels to high-confidence test predictions and retrains
+models on the augmented dataset. Improves recall for underrepresented patterns.
+
+NOTE: Pseudo-labeling caused a score collapse in submission v5 (PR-AUC: 0.52 → 0.24)
+      due to misconfiguration. Fixed variant used in the final winning submission.
+
+Usage: python scripts/run_pseudo_v3.py
 """
 import sys, os, json, warnings, shutil
 warnings.filterwarnings('ignore')

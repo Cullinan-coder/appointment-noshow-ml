@@ -57,7 +57,7 @@ class ModelTrainer:
 
     def predict_proba(self, X):
         """Returns the probability estimates for the positive class (1)."""
-        if self.model == None:
+        if self.model is None:
             raise ValueError("Model has not been trained yet.")
         return self.model.predict_proba(X)[:, 1]
 

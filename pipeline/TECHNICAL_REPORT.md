@@ -1,112 +1,285 @@
-# DATA LEAGUE '26 — Kapsamlı (Deep Dive) Teknik Rapor
+# Technical Report — Hospital Appointment No-Show Prediction
 
-Bu doküman, **Appointment No-Show ML** yarışması için hazırlanmış "Hastane Randevusuna Gelmeme (No-Show) Tahmini" projesinin uçtan uca mimarisini, dosya bazlı işlevlerini ve veri bilimi perspektifiyle detaylı matematiksel mantığını raporlar.
-
----
-
-## 1. Proje Mimarisi ve İkili Yapı
-
-Proje dizini içerisinde geliştirmenin iki paralel hat üzerinden yürütüldüğü tespit edilmiştir:
-
-1.  **Deneysel (Kaggle) Notebook Düzlemi (`notebooks/`):** Hızlı prototipleme ve tek seferlik ("monolitik") kodlama için kullanılan geleneksel jupyter dosyaları. (Örn: `sardata-version-0-3.ipynb`). Tüm pre-processing, feature engineering ve XGBoost/LightGBM/CatBoost ensemble blokları tek dosyada yer alır.
-2.  **Modüler Üretim (Production) Düzlemi (`pipeline/`):** Notebook'lardaki bu yoğun kodların `pipeline.txt` dosyası uyarınca 6 aşamalı (Stage 1-6) modüler, temiz ve sürdürülebilir bir Python yazılım projesi şeklinde refactor edildiği klasör dizini.
-
-Buradan sonraki analiz, projenin en güncel ve stabil versiyonu olan modüler **`pipeline`** mimarisi baz alınarak aşama aşama (Stage-by-Stage) oluşturulmuştur.
+End-to-end architecture, module-level documentation, and the mathematical
+rationale behind every design decision in this ML pipeline.
 
 ---
 
-## 2. Aşama 1: Veri Entegrasyonu ve Temizliği (STAGE 1)
-**İlgili Modül:** `scripts/data_loader.py`
+## 1. Project Architecture
 
-Bu modül, `raw_data/` altındaki csv dosyalarını alıp işlenebilir formlara (Parquet) dönüştürür.
-*   **Fonksiyon: `merge_with_lookups(df, patients_df, clinics_df)`**
-    *   **İşlem:** Ana randevu DataFrame'ine `patient_id` ve `clinic_id` üzerinden LEFT JOIN operasyonları uygular. Böylece bilgi kaybı engellenir.
-*   **Fonksiyon: `handle_lead_time_leakage(df)`**
-    *   **İşlem (Veri Sızıntısı Koruması):** Rezervasyon tarihi randevu tarihinden sonraki bir zamanı işaret ediyorsa (mantıken hata), `lead_time_hours` kolonu `0` olarak manipüle edilerek gelecekteki verinin eğitim sırasında modele sızması (target leakage) önlenir.
-*   **Fonksiyon: `process_sms_logic(df)`**
-    *   **İşlem:** Eğer hastaya SMS gitmemişse (`sms_sent == 0`), `sms_lead_hours` değeri varsayılan olarak `-1`'e atanır ve modelin eksik bilgiyi bir kalıp olarak öğrenmesi için bir sinyal bayrağı (`sms_is_missing = 1`) çekilir.
-*   **Fonksiyon: `downcast_memory(df)`**
-    *   **İşlem:** Büyük veri bloklarını sistem RAM'inden tasarruf ettirmek (özellikle Kaggle GPU/RAM limitlerine takılmamak ve hızlı okuma yazma sağlamak) amacıyla `float64` veriler `float32`'ye ve `int64`'ler `int32`'ye (downcast) küçültülür.
+The project is structured as a **6-stage modular pipeline**, where each stage
+has a clearly defined input contract, processing logic, and output artifact.
 
----
+```
+Raw Data (4 CSV files)
+    │
+    ▼ Stage 1 — Data Integration & Cleaning
+    │   scripts/data_loader.py
+    │   → processed_data/stage1/
+    │
+    ▼ Stage 2 — Time-Split & Adversarial Validation
+    │   scripts/utils/validation.py
+    │   → processed_data/stage2/
+    │
+    ▼ Stage 3 — Feature Engineering (150+ features)
+    │   scripts/feature_engineering.py
+    │   → processed_data/stage3/
+    │
+    ▼ Stage 4 — Statistical Feature Filtering
+    │   scripts/utils/statistical_tests.py
+    │   → processed_data/stage4/  (25–38 features retained)
+    │
+    ▼ Stage 5 — Optuna Tuning + Multi-Seed Training
+    │   scripts/run_ensemble.py  (canonical)
+    │   → processed_data/stage5/
+    │
+    ▼ Stage 6 — Final Ensemble Inference
+        scripts/engine.py
+        → processed_data/stage6/submission.csv
+```
 
-## 3. Aşama 2: Adversarial Validation ve Zaman Serisi Ayrımı (STAGE 2)
-**İlgili Referans:** `pipeline.txt` & `scripts/utils/validation.py`
+The two development tracks (experimental Kaggle notebooks vs. production
+pipeline) are both preserved in this repository:
 
-Veri, geleneksel rastgele (Random Split) yöntemiyle bölünmez. `appointment_datetime` (Randevu Tarihi) referans alınarak **Ocak - Eylül (Eğitim Seti)** ve **Ekim (Validasyon Seti)** olarak zamansal (Chronological) bir parçalamaya tabi tutulur. Amaç, yıl içindeki dönemsel kaymaların ve klinik model değişimlerinin ("Distribution Shift") modelin canlı test esnasında patlamasına engel olmaktır.
-
----
-
-## 4. Aşama 3: İleri Seviye Özellik Mühendisliği (STAGE 3 - Feature Engineering)
-**İlgili Modül:** `scripts/feature_engineering.py`
-
-Bu projenin kalbidir. 150'nin üzerinde çok güçlü istatistiksel, zamansal, hiyerarşik özellik (feature) türetilir.
-
-*   **1. Döngüsel Zaman Özellikleri `create_temporal_features`:**
-    *   Günün saatleri (hour) ve haftanın günleri (day_of_week) modele sıradan tam sayılar yerine Trignometrik Dönüşüm (`np.sin` ve `np.cos`) uygulanarak verilir. Örneğin; 23:59'dan 00:01'e geçerken değerin aniden 23'ten 0'a düşmemesi, daire şeklinde pürüzsüz akması sağlanır (`hour_sin`, `dow_cos`).
-*   **2. Aşamalı Hedef Kodlaması `apply_hierarchical_clinic_encoding`:**
-    *   Soğuk Başlangıç (Cold-Start) problemini çözmek için ustaca uygulanmıştır. Bir klinik için ortalama "gelmeme" (no_show) oranı hesaplanır. Eğer veri kümesinde ilgili kliniğe ait yeterli kayıt yoksa (Cold-Start), sistem modelleme yapabilmek için sırasıyla kliniğin Uzmanlık Alanından (`specialty`) beslenir, o da yoksa bulunduğu Bölgenin (`area`) ortalamasını çeker. Hiçbiri yoksa Global Ortalama basılır.
-*   **3. Geçmiş Davranış İzleri `create_patient_history_aggregations`:**
-    *   Hastanın eski randevuları tarihe göre sıralanır (`expanding().mean()`). Ancak veri sızıntısını engellemek için mevcut randevu her zaman hesaplamadan bir birim geriye KAYDIRILIR `shift(1)`. Yani hastanın ortalama bekleme süresi hesaplanırken ("patient_avg_lead_time") sadece "bugüne kadarki" randevular hesaba katılır.
-*   **4. Raporlanmış (Proven) Yapay Özellikler `create_report_proven_features`:**
-    *   **En çok göze çarpan analitik modelleme**: Ekip tarafından elle hesaplanmış ağırlıklı **risk_score**. Toplam 10 "kötüye gidişat" bayrağı matematiksel katsayılarla çarpılıp toplanır.
-    *   *(Örn: SMS_gitmedi * 2.1 + İlk_Randevu * 2.2 + Çok_Uzun_Bekleme * 1.5 + Tele_Yok * 1.4 + SosyoEkonomikDüşük * 0.6 = Kümülatif Risk Skoru)*. (Bu özellik label kolonuna çok güçlü r=0.283 korelasyon üretmiştir).
-    *   **SMS Zamanlama Puanı (`sms_timing_ratio`)**: Gönderilen SMS'in randevu bekleme süresinin yüzde dilimi üzerinden puanlanması mantığı işlenmiştir: `sms_lead_hours / (lead_time_hours + 1)`.
-*   **5. Gelişmiş 4'lü K-Fold Hedef Kodlama `create_compound_target_encodings`:**
-    *   Algoritmaların kendi başına göremediği derin kombinasyonlar (Örn: Randevu_Tipi x SMS_Durumu x Bekleme_Kümesi x Mesafe_Sınıfı) manuel olarak çarpılır. Her bir kombinasyon için Target Encoding yapılırken `KFold (n_splits=5)` uygulanarak modelin hedef etiketi ezberlemesi engellenmiştir. (Düz bir ortalama değil, Out-Of-Fold -OOF- işlemi).
-
----
-
-## 5. Aşama 4: İstatistiksel Filtreleme ve Daraltma (STAGE 4)
-**İlgili Modül:** `scripts/utils/statistical_tests.py` & Notebook Pipeline
-
-Feature Engineering adımında elde edilen 167+ devasa özellik havuzu doğrudan model eğitimine sokulmaz. Sistemin overfit (ezberleme) yapmaması ve gereksiz kolonların ("curse of dimensionality") silinmesi için ağır bir istatistik test filtortundan geçirilir:
-1.  **Sıfır Varyans Giderimi (Drop Zero Variance):** İçinde tekdüze değer olan değişimi olmayan kolonlar çöpe atılır.
-2.  **Multicollinearity - VIF (Variance Inflation Factor):** Birbirine %90 üzeri oranda kopyalanabilecek (korele) özelliklerin teki dışlanır. VIF < 10 limiti kullanılır.
-3.  **Information Value (IV):** Weight of Evidence (WoE) mantığı kullanılarak IV Skoru 0.02'nin (`<0.02`) altında kalarak ayrıştırıcılığı olmayan güçsüz özellikler elenir.
-*(Kalan özellik listesi `processed_data/stage4/final_feature_list.json` içerisine loglanır).*
+- `notebooks/` (root) — iterative competition history (v1 → v6)
+- `pipeline/notebooks/` — stage-by-stage analytical notebooks (01 → 07)
+- `pipeline/scripts/` — production-ready Python modules
 
 ---
 
-## 6. Aşama 5 ve 6: Model Eğitimi, Optimizasyon ve Topluluk (STAGE 5 & 6)
-**İlgili Modül:** `scripts/model_trainer.py`, `scripts/engine.py`
+## 2. Stage 1 — Data Integration & Cleaning
 
-*   **ModelTrainer Sınıfı:** Nesne yönelimli (OOP) olarak yazılmış bir eğitim kapsayıcısına (wrapper) sahiptir. İstenirse `LightGBM`, `XGBoost`, `CatBoost` veya `Random Forest` çalıştırabilir.
-*   **Hiperparametre Optimizasyonu (Optuna):** Modeller standart (default) ayarlarıyla kullanılmaz. Yüksek hacimli ağaç yapıları için (learning rate, depth, num_leaves vb.) Optuna isimli grid-search'in ötesindeki istatistiksel keşif altyapısı kurularak PR-AUC (Precision-Recall Area under Curve) metriğini maksimize eden ayarlar 60 ila 80 defa farklı denenerek bulunur.
-*   **Topluluk Mimarisi (Rank Averaging Ensemble):** 
-    Final tahmini, tek bir modelden çıkmaz. Modellerin farklı özelliklere farklı reaksiyon vermesinden doğan avantaj için `Engine.py` üzerinde *Rank Averaging* uygulanır.
-    *   `LightGBM`: Olasılıklara hızlı varyans üzerinden bakar.
-    *   `CatBoost`: Kategorik verilerde simetrik ağaçlarla çok başarılıdır.
-    *   `XGBoost`: Kayıp/NaN değerlerde sert dallanmalar yapar.
-    Bu 3 model 7 x 5 (Seed x Fold = 105 kombinasyon) olarak eğitilir. Çıktılar basit ortalama ile değil, en çok doğru tahmini ağırlıklandıran optimal ağırlık denemesi ile blend edilip (Harmanlanıp) `submission.csv` olarak kaydedilir.
+**Module:** `scripts/data_loader.py`
+
+Merges the four relational CSV tables into a single flat DataFrame and
+applies data quality fixes before any feature engineering begins.
+
+### `merge_with_lookups(df, patients_df, clinics_df)`
+Left joins the appointment table on `patient_id` and `clinic_id` to attach
+patient demographics and clinic metadata. Left join ensures no appointment
+records are dropped even if lookup data is missing.
+
+### `handle_lead_time_leakage(df)`
+**Leakage fix:** If `booking_datetime > appointment_datetime` (a data entry
+error), `lead_time_hours` is capped at 0. This prevents future information
+from leaking into model features.
+
+### `process_sms_logic(df)`
+When `sms_sent == 0`, sets `sms_lead_hours = -1` and raises a flag column
+`sms_is_missing = 1`. This encodes the absence of SMS as a learnable signal
+rather than leaving it as a zero that could be conflated with a legitimate value.
+
+### `downcast_memory(df)`
+Downcasts `float64 → float32` and `int64 → int32`. Reduces memory footprint
+by ~40%, which is critical when running 150+ feature engineering operations
+on datasets up to 300K rows.
+
+---
+
+## 3. Stage 2 — Time-Split & Adversarial Validation
+
+**Module:** `scripts/utils/validation.py`
+
+### Chronological Split
+Data is split by `appointment_datetime`, not randomly:
+- **Sub-train:** January – September 2025
+- **Validation:** October 2025
+
+Random splits are avoided because they would allow the model to "see the
+future" — a patient's later appointments could appear in training data while
+an earlier one is in validation, inflating performance metrics.
+
+### Adversarial Validation
+A binary classifier is trained to distinguish train rows from test rows.
+If this classifier achieves AUC > 0.70, it indicates meaningful distribution
+shift between train and test, warranting additional feature alignment steps.
+In our dataset, adversarial AUC ≈ 0.50, confirming a stable distribution —
+no adversarial correction was required.
 
 ---
 
-## 7. Çarpıcı İş Süreci: Yarı "Vibe Coding" ve A-B Yaklaşımı (SUBMISSION_B PLAN)
-**İlgili Belge:** `SUBMISSION_B_VSCODE_PLAN_FINAL.md`
+## 4. Stage 3 — Feature Engineering
 
-Geniş dokümanlardan saptandığı kadarıyla ekip, klasik yarışma stratejisinin dışına çıkarak Üretken Yapay Zeka'yı geliştirme döngüsüne gömmüş ve "Plan B" adında akıllı bir refactoring metodu belgelemiştir.
-Bu dokümanda yer alan hususlar; 
-1. `notebook` larda manuel denenip onaylanan başarılı istatistik tespitlerin (`risk_score`, `compound_te`) *Claude AI* komut (prompt) zincirleri ile direkt modüler mimarinin kodlarına (`feature_engineering.py`) entegre edilmesini sağlamaktır. 
-2. İş bölüşümleri var: Bu entegrasyon sonrası `.parquet` dosyalarının Mevlüt isminde bir ekip arkadaşına aktarılarak final modellemenin onun makinesinde bitirilmesi tasarlanmıştır. Bu ciddi bir görev paylaşımı (Collaboration) ve MLOps kültürüdür. 
+**Module:** `scripts/feature_engineering.py`
 
-**Sonuç:** Bu sadece bir makine öğrenmesi test modeli değil, aynı zamanda cold-start direncini hesaplayan, istatistiksel elemeleri (WoE / IV) atlaması gereken kurallara uyduran, aşırı mühendislikle donatılmış modüler, rekabetçi (Kaggle stili) bir "Decision-Support" platformudur.
+The core of the pipeline. 150+ features are derived from the raw 18-column
+dataset using five complementary strategies.
+
+### 4.1 Cyclic Temporal Encoding — `create_temporal_features`
+
+Hour-of-day and day-of-week are encoded as sine/cosine pairs instead of raw
+integers. This ensures continuity at boundaries (e.g., 23:00 → 00:00):
+
+```
+hour_sin = sin(2π × hour / 24)
+hour_cos = cos(2π × hour / 24)
+dow_sin  = sin(2π × day_of_week / 7)
+dow_cos  = cos(2π × day_of_week / 7)
+```
+
+Without cyclic encoding, tree models treat hour=23 and hour=0 as maximally
+different, when they are temporally adjacent.
+
+### 4.2 Hierarchical Clinic Target Encoding — `apply_hierarchical_clinic_encoding`
+
+Solves the cold-start problem for clinics that appear in the test set but
+not in training. A 4-level fallback chain is applied:
+
+```
+Known clinic     →  clinic-level no-show rate
+Unknown clinic   →  specialty-level average
+Unknown specialty →  area-level average
+Unknown area     →  global mean
+```
+
+This guarantees every test appointment receives a meaningful clinic signal,
+even for brand-new facilities.
+
+### 4.3 Patient Behavioral History — `create_patient_history_aggregations`
+
+Patient-level aggregates (average lead time, total SMS received, appointment
+count) are computed using `shift(1).expanding()` to prevent target leakage:
+
+```python
+df['patient_avg_lead_time'] = group['lead_time_hours'].transform(
+    lambda x: x.shift(1).expanding().mean()
+)
+```
+
+`shift(1)` ensures only appointments *prior* to the current one are included
+in the rolling statistic. Without this, the current appointment's label
+would influence the feature derived from it.
+
+### 4.4 Composite Risk Score — `create_report_proven_features`
+
+A hand-crafted composite signal aggregating 10 binary risk indicators with
+empirically tuned weights:
+
+```
+risk_score = (sms_not_sent × 2.1)
+           + (first_appointment × 2.2)
+           + (very_long_lead_time × 1.5)
+           + (no_phone × 1.4)
+           + (low_ses_score × 0.6)
+           + ...
+```
+
+This feature achieved **r = 0.283** Pearson correlation with the target,
+making it one of the top individual predictors.
+
+### 4.5 Compound Target Encodings — `create_compound_target_encodings`
+
+3-way interaction target encodings computed via 5-fold OOF to prevent
+overfitting. The best-performing interaction:
+
+```
+compound_te_tsl3_at = KFold-TE(time_slot_3 × appointment_type)
+→ Pearson r = 0.349 with label_noshow
+```
+
+OOF (Out-Of-Fold) encoding ensures the model sees holdout target statistics
+during training rather than in-sample means, which would cause overfitting.
 
 ---
 
-## 8. Notebook Ekolojisi ve Jenerasyon Farklılıkları 
-Proje içerisindeki `notebooks/` dizininde yer alan 12 adet script/notebook dosyası, projenin monolitik (tek dosya) formdaki evrimini gözler önüne sermektedir. Yapılan incelemelerde fonksiyon isimleri (`build_features_v3`, `build_v4`, `build_v5` vb.) ve kullanılan parametreler üzerinden 4 ana jenerasyon (nesil) tespit edilmiştir:
+## 5. Stage 4 — Statistical Feature Filtering
 
-*   **V1 / V3 Jenerasyonu (`sardata-v1.ipynb`, `kaggle_notebook_v3.py`, `feature_engineering_v3.py`):**
-    *   İlk taslakların oluşturulduğu, temel özelliklerin (temporal, age_bucket vb.) ve `apply_hierarchical_clinic_encoding` gibi hiyerarşik yapıların oturtulduğu aşamadır.
-*   **V4 Jenerasyonu (`sardata-version-0.ipynb`):**
-    *   `build_v4` fonksiyonu etrafında şekillenen, gelişmiş özelliklerin denendiği ara geçiş formudur.
-*   **V5 Jenerasyonu (`sardata-version-0-3.ipynb`, `kaggle_v5_top10.py`, `kaggle_v5_top10_1.py`, `kaggle_v6_gpu.py`):**
-    *   Modellerde asıl sıçramanın yaşandığı, `build_v5` fonksiyonu ile Target Encoding ve K-Fold işlemlerinin stabil hale getirildiği yapıdır. İşlem yükü nedeniyle `kaggle_v6_gpu.py` dosyasında aynı yapı GPU ortamında çalıştırılmak üzere Kaggle'a özgü formatlanmıştır.
-*   **Final Jenerasyonu (`sardata-final.ipynb` ve `sardata-final-v2.ipynb`):**
-    *   Modüler mimariye (`pipeline/`) geçilmeden önceki en olgun, en karmaşık Notebook dosyalarıdır. 180+ özellik aynı anda üretilir.
-    *   Bu notebook'lar tek bir dosyada tüm işlemleri (Veri Temizliği -> Feature Engineering -> İstatistiksel Testler -> 3 Model x 5 Seed Optimizasyonu -> Rank Averaging Ensemble) barındırarak doğrudan **submission.csv** üretmektedir. Kaggle platformunda çalışacak şekilde klasör yollarına (`/kaggle/input/competitions/data-league26/`) sahiptir.
+**Module:** `scripts/utils/statistical_tests.py`
 
-*(Not: Dizin içerisinde yer alan `rekursif_algoritmalar.ipynb` dosyasının bu makine öğrenmesi projesiyle ilgisi olmadığı, büyük olasılıkla üniversite/akademik sunumu amacıyla "rekürsiyon ve algoritmik karmaşıklık" konularını görsel ve pratik şekilde anlatan Türkçe bağımsız bir dosya olduğu tespit edilmiştir.)*
+The 167+ engineered features are filtered through a four-step statistical
+pipeline before being passed to model training.
+
+| Filter | Threshold | Purpose |
+|--------|-----------|---------|
+| Zero Variance | var = 0 | Remove constant columns |
+| VIF (Variance Inflation Factor) | VIF < 10 | Remove multicollinear features |
+| Information Value (IV / WoE) | IV > 0.02 | Remove weak predictors |
+| Univariate AUC | AUC > 0.515 | Remove features with no individual signal |
+
+The retained feature list (25–38 features) is saved to
+`processed_data/stage4/final_feature_list.json` for reproducibility.
 
 ---
+
+## 6. Stage 5 — Hyperparameter Optimization
+
+**Module:** `scripts/run_ensemble.py`, `scripts/run_optuna.py`
+
+### Optuna (Bayesian Optimization)
+All three models are tuned using Optuna's TPE (Tree-structured Parzen
+Estimator) sampler, which explores the hyperparameter space more efficiently
+than grid search by building a probabilistic model of promising regions.
+
+Objective: maximize 5-fold stratified cross-validation PR-AUC.
+
+**Best parameters found (CatBoost — winning submission):**
+```
+learning_rate = 0.0244
+depth         = 5
+iterations    = 600
+```
+
+### Multi-Seed Training
+Each model is trained with 5 different random seeds
+`[42, 123, 456, 789, 2026]`. Predictions are averaged before rank-averaging
+to reduce variance from random initialization.
+
+---
+
+## 7. Stage 6 — Ensemble Strategy
+
+**Module:** `scripts/engine.py`
+
+### Rank Averaging
+Final predictions are produced by weighted rank averaging across the three
+models, not by averaging raw probabilities:
+
+```python
+ranked = [rankdata(p) / n for p in [lgb_preds, cb_preds, xgb_preds]]
+ensemble = 0.50 × ranked_lgb + 0.45 × ranked_cb + 0.05 × ranked_xgb
+```
+
+Rank averaging is more robust than probability averaging because it:
+- Normalizes the output scale of each model independently
+- Is invariant to monotonic transformations of individual model outputs
+- Reduces sensitivity to miscalibrated probability estimates
+
+### Why These Three Models?
+Each model captures a different aspect of the data:
+
+| Model | Strength in this problem |
+|-------|--------------------------|
+| LightGBM | Fast gradient boosting on numeric features |
+| CatBoost | Native handling of high-cardinality categoricals (clinic, specialty) |
+| XGBoost | Robust handling of missing values and sparse features |
+
+Low inter-model Spearman correlation (< 0.85) between LGB and XGB predictions
+confirmed ensemble diversity, justifying the combined approach.
+
+---
+
+## 8. Leakage Prevention Summary
+
+Leakage prevention was applied at every stage:
+
+| Stage | Mechanism |
+|-------|-----------|
+| Stage 1 | `lead_time_hours` capped at 0 when booking > appointment |
+| Stage 2 | Chronological train/val split (no random shuffling) |
+| Stage 3 | `shift(1).expanding()` for all patient history features |
+| Stage 3 | KFold OOF encoding for all target encodings |
+| Stage 5 | Validation set never seen during Optuna parameter search |
+
+---
+
+## 9. Key Results
+
+| Metric | Value |
+|--------|-------|
+| Final Private PR-AUC | **0.5097** |
+| Final Public PR-AUC | 0.5198 |
+| Competition Rank | **Top 10 / 84 teams** |
+| Features after filtering | 25–38 (from 167+) |
+| Models in ensemble | 3 × 5 seeds = 15 models |
+| Best single model | CatBoost (val PR-AUC: 0.4921) |
+| Best ensemble | Rank avg, weights 0.50/0.45/0.05 |

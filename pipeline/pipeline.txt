@@ -1,81 +1,121 @@
-Project: Appointment No-Show Prediction
+Project: Hospital Appointment No-Show Prediction
 Pipeline Logic and File Manifest
 --------------------------------------------------
 
 STAGE 1: DATA INTEGRATION & CLEANING
 - Module: scripts/data_loader.py
 - Input: raw_data/*.csv
-- Tasks: Left join (Appointments + Patients + Clinics), Downcasting, Time Leakage check.
-- Logic: Enforce Lead_Time >= 0. Flag missing SMS lead hours.
+- Tasks: Left join (Appointments + Patients + Clinics), downcasting, time leakage fix.
+- Logic: Cap lead_time_hours at 0 if booking > appointment. Flag missing SMS lead hours.
 - Outputs: processed_data/stage1/train_base.parquet, test_base.parquet
 
 STAGE 2: TIME-SPLIT & ADVERSARIAL VALIDATION
 - Module: scripts/utils/validation.py
 - Input: stage1/train_base.parquet
-- Logic: Chronological split (Train: Jan-Sep, Val: Oct).
-- Tasks: Binary classification (Train vs Test) to detect distribution shift.
+- Logic: Chronological split (Train: Jan–Sep 2025, Val: Oct 2025).
+- Tasks: Binary classifier (Train vs Test) to detect distribution shift (AUC threshold: 0.70).
 - Outputs: stage2/sub_train.parquet, sub_val.parquet, stage2/adversarial_report.json
 
-STAGE 3: FEATURE ENGINEERING (FE) & COLD-START
+STAGE 3: FEATURE ENGINEERING & COLD-START
 - Module: scripts/feature_engineering.py
 - Input: stage2/*.parquet
-- Tasks: 
-    - Hierarchical Target Encoding (Clinic -> Specialty -> Area).
-    - Patient Cold-Start strategy (Demographic Proxy Imputation).
-    - Cyclic Temporal Encoding (Sin/Cos).
+- Tasks:
+    - Hierarchical Target Encoding (Clinic → Specialty → Area → Global mean).
+    - Patient behavioral history with shift(1).expanding() leakage prevention.
+    - Cyclic Temporal Encoding (sin/cos for hour and day-of-week).
+    - Composite risk score (r=0.283 with target).
+    - Compound 3-way target encodings via 5-fold OOF (best: r=0.349).
 - Artifacts: models/stage3_transformers.joblib
 - Outputs: stage3/sub_train_fe.parquet, sub_val_fe.parquet, stage3/test_fe.parquet
 
 STAGE 4: STATISTICAL FILTERING
 - Module: scripts/utils/statistical_tests.py
-- Tasks: Calculate WoE, IV and VIF.
-- Selection Logic: Keep features with $IV > 0.02$ and $VIF < 10$.
+- Input: stage3/*.parquet  (167+ features)
+- Tasks: Compute WoE/IV, VIF, and univariate AUC per feature.
+- Selection logic: Keep features with IV > 0.02 AND VIF < 10 AND univariate AUC > 0.515.
+- Result: 25–38 features retained from 167+.
 - Outputs: processed_data/stage4/final_feature_list.json
 
-STAGE 5: DYNAMIC MODELING & OPTUNA TUNING
-- Module: scripts/model_trainer.py
-- Logic: Expanding Window CV (4 chronological folds).
-- Tasks: Optuna tuning for PR-AUC, Probability Calibration (Isotonic).
-- Outputs: stage5/best_params.json, stage5/validation_stability.json, models/tuned_models.pkl
+STAGE 5: HYPERPARAMETER TUNING & MULTI-SEED TRAINING
+- Canonical script: scripts/run_ensemble.py
+- Input: stage4/*.parquet + stage4/final_feature_list.json
+- Logic: Optuna TPE sampler (30 trials per model) → best params saved to stage5/.
+         Multi-seed training (5 seeds: 42, 123, 456, 789, 2026).
+- Outputs: stage5/best_params_*.json, stage5/test_preds_*.npy, stage5/submission_ensemble_v2.csv
 
-STAGE 6: FINAL INFERENCE & ENSEMBLE
+STAGE 6: FINAL ENSEMBLE INFERENCE
 - Module: scripts/engine.py
-- Logic: Full 10-month retrain + Rank Averaging Ensemble (LGBM, CatBoost, XGBoost).
+- Input: stage4/ data + stage5/best_params_*.json
+- Logic: Full retrain on train+val → Rank Averaging Ensemble (LGB 0.50, CB 0.45, XGB 0.05).
+- Run: python scripts/engine.py
 - Final Output: processed_data/stage6/submission.csv
 
+--------------------------------------------------
+SCRIPT REFERENCE — which script to run when?
+--------------------------------------------------
+
+  scripts/engine.py             → CANONICAL: runs Stage 6 end-to-end (recommended entry point)
+  scripts/run_ensemble.py       → Stages 5+6 combined: Optuna + multi-seed + submission
+  scripts/run_optuna.py         → Stage 5 only: LightGBM hyperparameter search
+  scripts/run_multiseed_v3.py   → Stage 5: multi-seed training (requires pre-saved Optuna params)
+  scripts/run_stacking_v3.py    → Experimental: LR meta-learner stacking (did not beat rank avg)
+  scripts/run_pseudo_v3.py      → Experimental: pseudo-labeling self-training
+  scripts/run_calibration_v3.py → Experimental: isotonic probability calibration
+  scripts/run_final_submission.py → Stage 5→6: validate and copy best submission to stage6/
+
+--------------------------------------------------
+DIRECTORY STRUCTURE
+--------------------------------------------------
+
 pipeline/
-├── .venv/                      # Virtual environment (ignored in git)
-├── .gitignore                  # Git ignore rules
-├── requirements.txt            # Dependency list
-├── pipeline.txt                # Orchestration map & logic
-├── logs/                       # Execution logs per stage
-├── models/                     # Saved model artifacts (.pkl, .joblib)
-├── raw_data/                   # Original data (read-only)
+├── .gitignore
+├── requirements.txt            # Pinned dependencies (pip install -r requirements.txt)
+├── pipeline.txt                # This file — orchestration map & logic
+├── TECHNICAL_REPORT.md         # Deep-dive technical documentation
+├── RESULTS.md                  # Full submission history and competition results
+├── logs/                       # Execution logs per stage  [gitignored]
+├── models/                     # Saved model artifacts (.pkl, .joblib)  [gitignored]
+├── raw_data/                   # Original data (read-only)  [gitignored: *.csv]
 │   ├── appointments_train.csv
 │   ├── appointments_test.csv
 │   ├── patients.csv
 │   ├── clinics.csv
-│   └── sample_submission.csv
-├── processed_data/             # Intermediate and final outputs (Parquet)
+│   ├── sample_submission.csv
+│   ├── colums_descriptions.txt
+│   └── README.md               # Data dictionary
+├── processed_data/             # Intermediate and final outputs (Parquet)  [gitignored]
 │   ├── stage1/                 # Base integrated data
-│   ├── stage2/                 # Train/Val splits & adversarial reports
-│   ├── stage3/                 # Feature engineered datasets
+│   ├── stage2/                 # Train/val splits & adversarial reports
+│   ├── stage3/                 # Feature-engineered datasets
 │   ├── stage4/                 # Statistical filter results (JSON)
-│   ├── stage5/                 # Hyperparameters & stability reports
-│   └── stage6/                 # Final submission.csv
-├── scripts/                    # Modular Python Library
-│   ├── config.py               # Paths, constants, and hyperparameter grids
+│   ├── stage5/                 # Hyperparameters, predictions, stability reports
+│   └── stage6/                 # FINAL_submission.csv
+├── scripts/                    # Modular Python library
+│   ├── config.py               # Paths, constants, date splits
 │   ├── data_loader.py          # Stage 1 logic
-│   ├── feature_engineering.py   # Stage 3 logic
-│   ├── model_trainer.py        # Stage 5 & 6 logic
-│   ├── engine.py               # Main Orchestrator
-│   └── utils/                  # Shared utility modules
+│   ├── feature_engineering.py  # Stage 3 logic
+│   ├── model_trainer.py        # ModelTrainer class (LGB, CB, XGB, RF)
+│   ├── engine.py               # Main orchestrator (Stage 6)
+│   ├── run_ensemble.py         # Canonical Stages 5+6 script
+│   ├── run_optuna.py           # LightGBM Optuna tuning
+│   ├── run_multiseed_v3.py     # Multi-seed training (v3 feature set)
+│   ├── run_stacking_v3.py      # LR stacking experiment
+│   ├── run_pseudo_v3.py        # Pseudo-labeling experiment
+│   ├── run_calibration_v3.py   # Isotonic calibration experiment
+│   ├── run_final_submission.py # Final submission validation & export
+│   ├── show_importance.py      # Feature importance visualization
+│   ├── create_kaggle_notebook.py # Generates Kaggle-formatted notebook
+│   └── utils/
 │       ├── __init__.py
-│       ├── metrics.py          # PR-AUC & Rank Averaging
-│       ├── plotting.py         # Visual diagnostics
-│       ├── validation.py       # Adversarial & Expanding Window CV
-│       └── statistical_tests.py # WoE, IV, VIF logic
-└── notebooks/                  # EDA and experimentation
-    ├── 01_eda_and_profiling.ipynb
-    ├── 02_feature_importance.ipynb
-    └── 03_calibration_analysis.ipynb
+│       ├── metrics.py          # PR-AUC, rank averaging
+│       ├── plotting.py         # Reliability curves, importance plots
+│       ├── validation.py       # Adversarial validation, expanding window CV
+│       └── statistical_tests.py # WoE, IV, VIF filtering
+└── notebooks/                  # Stage-by-stage analytical notebooks
+    ├── 01_eda_and_data_validation.ipynb
+    ├── 02_feature_engineering_pipeline.ipynb
+    ├── 03_model_calibration_and_ensemble.ipynb
+    ├── 04_enhanced_feature_engineering_v2.ipynb
+    ├── 05_hyperparameter_tuning_optuna.ipynb
+    ├── 06_final_ensemble_submission.ipynb
+    └── 07_kaggle_submission.ipynb  (Kaggle-formatted, generated by create_kaggle_notebook.py)

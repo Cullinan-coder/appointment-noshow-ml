@@ -1,7 +1,11 @@
 """
-Ensemble v3: LGB(mevcut params) + CB(yeni Optuna) + XGB(yeni Optuna)
-v3 feature seti (28 feature), GPU maksimum kullanim
-Calistirma: python scripts/run_ensemble_v3.py
+Ensemble v3 — LGB (pre-tuned) + CB (new Optuna) + XGB (new Optuna)
+Operates on the v3 feature set (28 features) with full GPU utilization.
+
+NOTE: This is an experimental iteration script. For the canonical pipeline,
+      use run_ensemble.py or python scripts/engine.py
+
+Usage: python scripts/run_ensemble_v3.py
 """
 import sys, os, json, warnings
 warnings.filterwarnings('ignore')

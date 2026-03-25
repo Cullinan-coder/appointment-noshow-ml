@@ -174,10 +174,6 @@ def generate_bulk_features(df):
         
     return df
 
-import pandas as pd
-import numpy as np
-import itertools
-
 def expand_to_150_plus(train_df, target_df, target_col='label_noshow'):
     """
     Idempotent brute-force expansion to 150+ features.
